@@ -57,6 +57,9 @@ struct Layout {
 // A layout for a width x height screen. `size` scales every control (1 is the
 // default, sized for thumbs on a phone held sideways); `dpad` shows the D-pad.
 [[nodiscard]] Layout make_layout(float width, float height, Insets insets, float size, bool dpad = true);
+// The layout for a watch: every control inside the circle the screen's short
+// side spans, because the corners of a round face are not visible.
+[[nodiscard]] Layout make_round_layout(float width, float height, float size, bool dpad = true);
 
 // The PSP D-pad bits (up 0x10, right 0x20, down 0x40, left 0x80) for a finger
 // at `offset` from the D-pad's centre: one direction within 22.5 degrees of

@@ -18,8 +18,9 @@ void check(bool condition, const char *message) {
 
 const Circle &at(const Layout &layout, Control control) { return layout.controls[static_cast<std::size_t>(control)]; }
 
-void test_layout_fits(float width, float height, Insets insets, float size, const char *what) {
-    const Layout layout = make_layout(width, height, insets, size);
+void check_layout(const Layout &layout, Insets insets, const char *what) {
+    const float width = layout.width;
+    const float height = layout.height;
     bool inside = true;
     for (const Circle &c : layout.controls)
         inside = inside && c.centre.x - c.radius >= insets.left - 0.5f &&
@@ -51,12 +52,27 @@ void test_layout_fits(float width, float height, Insets insets, float size, cons
           "the face buttons make the PSP's diamond");
 }
 
+void test_layout_fits(float width, float height, Insets insets, float size, const char *what) {
+    check_layout(make_layout(width, height, insets, size), insets, what);
+}
+
 void test_layouts() {
     test_layout_fits(1280.0f, 576.0f, {}, 1.0f, "20:9 fits");
     test_layout_fits(1920.0f, 1080.0f, {}, 1.0f, "16:9 fits");
     test_layout_fits(2400.0f, 1080.0f, {128.0f, 0.0f, 0.0f, 0.0f}, 1.0f, "a cutout on the left is kept clear");
     test_layout_fits(2400.0f, 1080.0f, {0.0f, 0.0f, 128.0f, 0.0f}, 1.5f, "larger controls still fit");
     test_layout_fits(1280.0f, 800.0f, {}, 0.6f, "16:10 at a small size fits");
+    check_layout(make_round_layout(432.0f, 432.0f, 1.0f), {}, "a 432 px watch fits");
+    check_layout(make_round_layout(384.0f, 384.0f, 1.3f), {}, "a small watch at a larger size fits");
+    for (const float side : {384.0f, 432.0f, 480.0f}) {
+        const Layout round = make_round_layout(side, side, 1.0f);
+        const float r = side * 0.5f;
+        bool inside = true;
+        for (const Circle &c : round.controls)
+            inside = inside && std::hypot(c.centre.x - r, c.centre.y - r) + c.radius <= r + 0.5f;
+        inside = inside && std::hypot(round.dpad.centre.x - r, round.dpad.centre.y - r) + round.dpad.radius <= r + 0.5f;
+        check(inside, "every control is inside a round watch face");
+    }
 }
 
 void test_stick_maths() {

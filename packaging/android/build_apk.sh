@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Packs an APK of a PortableKit game for arm64-v8a without Gradle, from a
+# Packs an APK of a PortableKit game for one ABI without Gradle, from a
 # build configured with the NDK toolchain and -DPORTABLEKIT_ANDROID_APP=ON. It
 # carries no game data: the player's disc image is installed on the device.
 #
@@ -23,6 +23,11 @@
 # fetches (packaging/linux/sources.sh pins both); they go into the APK's
 # assets, and the app unpacks the font on its first start. Without it the
 # game's text is blank unless the device has a font stb_truetype reads.
+#
+# ABI names the build's Android ABI: arm64-v8a (default) or armeabi-v7a, for
+# 32-bit userspaces such as Wear OS watches.
+# MANIFEST may name a manifest of the game's own (a watch app, say) instead
+# of this directory's.
 #
 # ANDROID_HOME must name the SDK (build-tools and a platform are needed).
 # DEBUGGABLE=1 marks the app debuggable, so `adb shell run-as` reaches its
@@ -56,7 +61,14 @@ platform="$(ls -d "$sdk"/platforms/android-* | sort -V | tail -1)"
 android_jar="$platform/android.jar"
 work="$build_dir/apk"
 rm -rf "$work"
-mkdir -p "$work/classes" "$work/dex" "$work/lib/arm64-v8a"
+abi="${ABI:-arm64-v8a}"
+case "$abi" in
+    arm64-v8a) sysroot_triple=aarch64-linux-android ;;
+    armeabi-v7a) sysroot_triple=arm-linux-androideabi ;;
+    *) echo "error: ABI must be arm64-v8a or armeabi-v7a, not $abi" >&2; exit 1 ;;
+esac
+manifest="${MANIFEST:-$here/AndroidManifest.xml}"
+mkdir -p "$work/classes" "$work/dex" "$work/lib/$abi"
 
 echo "compiling SDL's Java activity and the app's own"
 javac -nowarn --release 11 -classpath "$android_jar" -d "$work/classes" \
@@ -95,13 +107,13 @@ assets=(-A "$work/assets")
 repo="${GAME_REPO:-$(git -C "$game_res" rev-parse --show-toplevel 2>/dev/null || echo "$game_res")}"
 version_name="${VERSION_NAME:-$(git -C "$repo" describe --tags --always --dirty 2>/dev/null || echo 0.0)}"
 version_code="${VERSION_CODE:-$(git -C "$repo" rev-list --count HEAD 2>/dev/null || echo 1)}"
-"$build_tools/aapt2" link -I "$android_jar" --manifest "$here/AndroidManifest.xml" \
+"$build_tools/aapt2" link -I "$android_jar" --manifest "$manifest" \
     --min-sdk-version "$min_sdk" --target-sdk-version 35 --version-name "$version_name" \
     --version-code "$version_code" ${DEBUGGABLE:+--debug-mode} "${assets[@]}" -o "$work/unsigned.apk" \
     --rename-manifest-package "$app_id" "$work/res.zip" -R "$work/game-res.zip" --auto-add-overlay
 
 echo "adding native libraries"
-lib="$work/lib/arm64-v8a"
+lib="$work/lib/$abi"
 cp "$sdl_lib" "$lib/libSDL3.so"
 cp "$build_dir/bin/libmain.so" "$lib/"
 cp "$build_dir"/bin/lib/libavcodec.so "$build_dir"/bin/lib/libavutil.so "$lib/"
@@ -121,7 +133,7 @@ strip="$(ls -d "$ANDROID_NDK"/toolchains/llvm/prebuilt/*/bin/llvm-strip | head -
 # libraries or in another packed one; a missing one stops the app loading
 # there. Weak imports may be missing: their callers check them first.
 llvm="$(dirname "$strip")"
-stubs="$llvm/../sysroot/usr/lib/aarch64-linux-android/$min_sdk"
+stubs="$llvm/../sysroot/usr/lib/$sysroot_triple/$min_sdk"
 {
     for system in libc libm libdl liblog libandroid libvulkan libOpenSLES libGLESv1_CM libGLESv2 libEGL; do
         "$llvm/llvm-nm" -D --defined-only "$stubs/$system.so"

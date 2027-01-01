@@ -3,6 +3,7 @@ package io.github.teamgdb.portablekit;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -67,6 +68,12 @@ public class GameActivity extends SDLActivity {
             result[3] = cutout.getSafeInsetBottom();
         }
         return result;
+    }
+
+    /** Whether this is a watch (Wear OS). */
+    public static boolean isWatch() {
+        return mSingleton != null
+                && mSingleton.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH);
     }
 
     /** Asks the player for a folder; its tree URI, or null when cancelled. */

@@ -69,6 +69,18 @@ Insets cutout_insets() {
     return {values[0], values[1], values[2], values[3]};
 }
 
+bool is_watch() {
+    static const bool watch = [] {
+        Call call;
+        if (!call.ok()) return false;
+        jmethodID id = call.method("isWatch", "()Z");
+        if (id == nullptr) return false;
+        const jboolean result = call.env->CallStaticBooleanMethod(call.type, id);
+        return !call.failed() && result == JNI_TRUE;
+    }();
+    return watch;
+}
+
 void relaunch() {
     Call call;
     if (!call.ok()) return;

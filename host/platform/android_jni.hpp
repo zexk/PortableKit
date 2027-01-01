@@ -20,6 +20,8 @@ struct Insets {
 };
 // The display cutout, in window pixels; zero where there is none.
 [[nodiscard]] Insets cutout_insets();
+// Whether the device is a watch (Wear OS).
+[[nodiscard]] bool is_watch();
 
 // Ends this process and starts the app again; returns only if it cannot.
 void relaunch();

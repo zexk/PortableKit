@@ -256,14 +256,24 @@ else()
         # rest of the build. FFmpeg's android target names the libraries
         # libavcodec.so and libavutil.so, without a version, which is also the
         # only form an APK's lib/ directory accepts.
-        if(NOT ANDROID_ABI STREQUAL "arm64-v8a")
-            message(FATAL_ERROR "portablekit: the bundled FFmpeg is set up for arm64-v8a only, not ${ANDROID_ABI}")
+        # arm64-v8a for phones; armeabi-v7a for 32-bit userspaces such as
+        # Wear OS watches (Galaxy Watch, Pixel Watch).
+        if(ANDROID_ABI STREQUAL "arm64-v8a")
+            set(_portablekit_ffmpeg_arch aarch64)
+            set(_portablekit_ffmpeg_triple aarch64-linux-android)
+            set(_portablekit_ffmpeg_cpu)
+        elseif(ANDROID_ABI STREQUAL "armeabi-v7a")
+            set(_portablekit_ffmpeg_arch arm)
+            set(_portablekit_ffmpeg_triple armv7a-linux-androideabi)
+            set(_portablekit_ffmpeg_cpu --cpu=armv7-a --enable-neon --enable-thumb)
+        else()
+            message(FATAL_ERROR "portablekit: the bundled FFmpeg is set up for arm64-v8a and armeabi-v7a, not ${ANDROID_ABI}")
         endif()
         set(_portablekit_ndk_bin "${ANDROID_TOOLCHAIN_ROOT}/bin")
         list(APPEND _portablekit_ffmpeg_flags
-            --enable-cross-compile --target-os=android --arch=aarch64
-            "--cc=${_portablekit_ndk_bin}/aarch64-linux-android${ANDROID_PLATFORM_LEVEL}-clang"
-            "--cxx=${_portablekit_ndk_bin}/aarch64-linux-android${ANDROID_PLATFORM_LEVEL}-clang++"
+            --enable-cross-compile --target-os=android --arch=${_portablekit_ffmpeg_arch} ${_portablekit_ffmpeg_cpu}
+            "--cc=${_portablekit_ndk_bin}/${_portablekit_ffmpeg_triple}${ANDROID_PLATFORM_LEVEL}-clang"
+            "--cxx=${_portablekit_ndk_bin}/${_portablekit_ffmpeg_triple}${ANDROID_PLATFORM_LEVEL}-clang++"
             "--ar=${_portablekit_ndk_bin}/llvm-ar" "--nm=${_portablekit_ndk_bin}/llvm-nm"
             "--ranlib=${_portablekit_ndk_bin}/llvm-ranlib" "--strip=${_portablekit_ndk_bin}/llvm-strip"
             # Pages may be 16 KiB on current devices; the NDK's own flag for it.

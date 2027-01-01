@@ -26,6 +26,46 @@ bool Circle::contains(Point p, float slack) const {
     return dx * dx + dy * dy <= r * r;
 }
 
+// A watch: a round or square screen a few centimetres across. The corners a
+// phone layout uses are outside a round face, so every control sits on a ring
+// inside the inscribed circle: the diamond on the right, the D-pad on the left,
+// L and R above them, Select, the menu and Start along the bottom.
+Layout make_round_layout(float width, float height, float size, bool dpad) {
+    Layout layout;
+    layout.width = width;
+    layout.height = height;
+    const Point centre{width * 0.5f, height * 0.5f};
+    const float radius = std::min(width, height) * 0.5f;
+    const float scale = std::clamp(size, 0.5f, 2.0f);
+    const float face = radius * 0.105f * scale;
+    const float spread = face * 1.45f;
+    constexpr float kPi = 3.14159265f;
+    auto polar = [&](float degrees, float distance) {
+        const float angle = degrees * kPi / 180.0f;
+        return Point{centre.x + std::cos(angle) * distance, centre.y - std::sin(angle) * distance};
+    };
+    const Point diamond = polar(0.0f, radius - spread - face * 1.25f);
+    auto &c = layout.controls;
+    c[static_cast<std::size_t>(Control::Triangle)] = {{diamond.x, diamond.y - spread}, face};
+    c[static_cast<std::size_t>(Control::Circle)] = {{diamond.x + spread, diamond.y}, face};
+    c[static_cast<std::size_t>(Control::Cross)] = {{diamond.x, diamond.y + spread}, face};
+    c[static_cast<std::size_t>(Control::Square)] = {{diamond.x - spread, diamond.y}, face};
+    const float shoulder = face * 0.95f;
+    c[static_cast<std::size_t>(Control::L)] = {polar(128.0f, radius - shoulder * 1.35f), shoulder};
+    c[static_cast<std::size_t>(Control::R)] = {polar(52.0f, radius - shoulder * 1.35f), shoulder};
+    const float small = face * 0.7f;
+    const float ring = radius - small * 1.6f;
+    c[static_cast<std::size_t>(Control::Select)] = {polar(246.0f, ring), small};
+    c[static_cast<std::size_t>(Control::Menu)] = {polar(270.0f, ring), small};
+    c[static_cast<std::size_t>(Control::Start)] = {polar(294.0f, ring), small};
+    const float reach = face * 1.9f;
+    layout.dpad_shown = dpad;
+    layout.dpad = {polar(180.0f, radius - reach - face * 0.6f), reach};
+    layout.stick_radius = radius * 0.24f * scale;
+    layout.stick_split = centre.x;
+    return layout;
+}
+
 Layout make_layout(float width, float height, Insets insets, float size, bool dpad) {
     Layout layout;
     layout.width = width;

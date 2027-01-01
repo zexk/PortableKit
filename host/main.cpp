@@ -34,7 +34,12 @@ inline constexpr const char *kBuildVersion = "unversioned";
 }
 #endif
 
+#if defined(PORTABLEKIT_ANDROID_APP)
+#include "platform/android_jni.hpp"
+#include <SDL3/SDL_system.h>
+#endif
 #include <atomic>
+#include <cctype>
 #include <cerrno>
 #include <chrono>
 #include <csignal>
@@ -467,6 +472,33 @@ int main(int argc, char **argv) {
             const std::filesystem::path marker =
                 portablekit::install::user_data_directory() / portablekit::install::kSetupMarkerFile;
             if (std::filesystem::remove(marker, ec)) options.install = true;
+        }
+        if (!options.install && portablekit::android::is_watch()) {
+            // Wear OS has no document picker. An ISO pushed into the app's
+            // external files folder (adb push image.iso
+            // /sdcard/Android/data/<app id>/files/) is set up from where it
+            // is on the first start, without the setup screens.
+            namespace install = portablekit::install;
+            const std::filesystem::path data_dir = install::user_data_directory();
+            const char *external = SDL_GetAndroidExternalStoragePath();
+            std::error_code ec;
+            if (!install::find_installation(data_dir) && external != nullptr &&
+                std::filesystem::is_directory(external, ec)) {
+                for (const auto &entry : std::filesystem::directory_iterator(external, ec)) {
+                    std::string extension = entry.path().extension().string();
+                    for (char &c : extension) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                    if (!entry.is_regular_file(ec) || extension != ".iso") continue;
+                    std::cout << "[setup] setting up " << entry.path().string() << " in place" << std::endl;
+                    try {
+                        install::install(entry.path(), install::ImageStorage::InPlace, data_dir,
+                                         install::print_progress);
+                    } catch (const install::InstallError &e) {
+                        std::cerr << "[setup] " << entry.path().string() << ": " << e.what() << std::endl;
+                        continue;
+                    }
+                    break;
+                }
+            }
         }
 #endif
 
